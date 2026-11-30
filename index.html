@@ -73,6 +73,15 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
 .play .ic{width:0;height:0;border-left:11px solid var(--red);border-top:7px solid transparent;border-bottom:7px solid transparent}
 .play[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .play[aria-pressed=true] .ic{width:11px;height:11px;border:0;background:var(--red)}
+.c{position:relative}
+.c.now{background:color-mix(in srgb,var(--red) 18%,var(--card))}
+.dot{position:absolute;bottom:3px;width:9px;height:9px;border-radius:50%;background:var(--ink);pointer-events:none;transform:translateX(-50%)}
+.dot.acc{background:var(--red)}
+.cnt{position:relative;display:none;min-width:40px;height:37px;border-radius:20px;background:var(--ink);color:var(--card);font:700 18px/37px "Barlow Condensed",sans-serif;text-align:center}
+.cnt.on{display:inline-block}
+.cnt .dot{bottom:4px;background:var(--card)}
+.cnt .dot.acc{background:var(--red)}
+.play.mute .ic{border-left-color:var(--soft)}
 .legend{margin:28px 0 0;font-size:14px;color:var(--soft);max-width:70ch}
 @media(max-width:600px){.c{font-size:22px;padding:2px 4px}.c.m{font-size:18px}.c.s{font-size:15px}.c .ln{font-size:18px}.card{padding:14px 12px 16px}.meta{margin-left:0;width:100%}.giri{gap:0}.giri button{width:32px}.giri li.gap{width:6px}}
 @media print{
@@ -93,7 +102,7 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
   <p class="sub">Griglie di accordi in ordine di scaletta. Una casella = una battuta, casella vuota = l'accordo prosegue. Sotto ogni brano, un quadratino per giro.</p>
   <ol class="set" id="set"></ol>
   <div class="cards" id="cards"></div>
-  <p class="legend">Tocca un quadratino per spuntare o togliere un giro: le spunte restano salvate in questo browser e vengono stampate. All'inizio sono spuntati i giri con tutti, accordi o chitarre. "Ascolta" fa due battute di metronomo e poi suona la melodia completa (con ritornelli e finali); se il brano parte in levare, l'anacrusi entra dentro la seconda battuta e il primo battere cade subito dopo. Ripremi per fermare. Con − e + cambi la velocità di 10% alla volta, da 50% a 150% del tempo dello spartito. Le caselle con "1." e "2." sono la prima e la seconda volta. Accordi e giri presi dagli spartiti e dal documento delle strutture sul Drive.</p>
+  <p class="legend">Tocca un quadratino per spuntare o togliere un giro: le spunte restano salvate in questo browser e vengono stampate. All'inizio sono spuntati i giri con tutti, accordi o chitarre. "Ascolta" fa due battute di metronomo e poi suona la melodia completa (con ritornelli e finali); se il brano parte in levare, l'anacrusi entra dentro la seconda battuta e il primo battere cade subito dopo. Durante l’ascolto la battuta che suona si accende nella griglia e un puntino batte i tempi; "Muto" fa lo stesso senza melodia, dopo le due battute di metronomo. Ripremi per fermare. Con − e + cambi la velocità di 10% alla volta, da 50% a 150% del tempo dello spartito. Le caselle con "1." e "2." sono la prima e la seconda volta. Accordi e giri presi dagli spartiti e dal documento delle strutture sul Drive.</p>
 </div>
 <script>
 {
@@ -414,46 +423,136 @@ const click=(out,t,accent)=>{
   o.connect(g).connect(out);o.start(t);o.stop(t+.07);
 };
 const freq=p=>{const m=/^([A-G])([#b]?)(\d)$/.exec(p),st={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==="#"?1:m[2]==="b"?-1:0);return 440*2**((12*(+m[3]+1)+st-69)/12)};
+// which grid cell each played bar belongs to: for every melody section, the first cell as "part.row.col"
+// (parts counted without the tune headings); the following bars walk on through the grid in reading order.
+// A list gives the cells one by one; "-" means no cell; a "pk" pickup at the start plays inside the count-in.
+const MAP={
+ 1:{pk:"-",a:"0.0.0",a1:"0.1.2",a2:"0.1.2",b:"1.0.0",b1:"1.1.2",b2:"1.1.2"},
+ 2:{a:"0.0.0",b:"1.0.0"},
+ 3:{a1:"0.0.0",a1e1:"0.1.3",a1e2:"0.1.3",a2:"0.2.0",a2e1:"0.3.3",a2e2:"0.3.3",b1:"1.0.0",b1e1:"1.1.3",b1e2:"1.1.3",b2:"1.2.0",b2e1:"1.3.3",b2e2:"1.3.3"},
+ 4:{pk:"-",a:"0.0.0",a1:"0.1.2",a2:"0.2.2",b:"1.0.0",b1:"1.1.2",b2:"1.2.2"},
+ 5:{ma:"0.0.0",mb:"1.0.0",sa:"2.0.0",sb:"3.0.0"},
+ 6:{a:"0.0.0",b:"1.0.0"},
+ 7:{a:"0.0.0",b:"1.0.0"},
+ 8:{ba:"0.0.0",bb:"1.0.0",ka:"2.0.0",ka1:"2.0.3",ka2:"2.0.3",kb:"3.0.0",kb1:"3.0.3",kb2:"3.0.3"},
+ 9:{a1:"0.0.0",a2:"0.1.0",a2e1:"0.2.2",a2e2:["0.2.2","0.3.3"],b:"1.0.0",be1:"1.4.3",fin:"-"},
+ 10:{a:"0.0.0",b:"1.0.0"},
+ 11:{a1:"0.0.0",a1e1:"0.0.3",a1e2:"0.0.3",a2:"1.0.0",a2e1:"1.0.3",a2e2:"1.0.3",b1:"2.0.0",b1e1:"2.0.3",b1e2:"2.0.3",b2:"3.0.0",b2e1:"3.0.3",b2e2:"3.1.3"},
+ 12:{a1:"0.0.0",a1e1:"0.0.3",a1e2:"0.1.3",a2:"1.0.0",a2e1:"1.1.3",a2e2:"1.2.3",pk:"-",b1:"2.0.0",b1e1:"2.3.3",b1e2:"2.3.3",b2:"3.0.0",b2e1:"3.1.3",b2e2:"3.1.3"},
+ 13:{a1:"0.0.0",a2:"0.1.0",b1:"1.0.0",b1e1:"1.0.3",b1e2:"1.0.3",b2:"1.1.0"},
+ 14:{ga:"0.0.0",gb:"1.0.0",ca:"2.0.0",cb:"3.0.0"},
+ 15:{a:"0.0.0",b:"1.0.0"},
+ 16:{a1:"0.0.0",a1e1:"0.0.3",a1e2:"0.0.3",a2:"0.1.0",b1:"1.0.0",b1e1:"1.0.3",b1e2:"1.0.3",b2:"1.1.0",c1:"2.0.0",c2:"2.1.0",c2e1:"2.1.3",c2e2:"2.1.3"},
+ 17:{pk:"-",a:"0.0.0",b:"1.0.0",b16:"1.1.3",fin:"1.1.3"},
+ 18:{a:"0.0.0",b:"1.0.0"},
+ 19:{a:"0.0.0",b:"1.0.0",c:"2.0.0",d:"3.0.0",e:"4.0.0",f:"5.0.0"},
+ 20:{p1:"0.0.0",p1e1:"0.1.3",p1e2:"0.1.3",p2:"1.0.0",p3:"2.0.0",p3e1:"2.1.3",p3e2:"2.1.3",g1:"3.0.0",g1e1:"3.1.3",g1e2:"3.1.3",g2:"4.0.0",g3:"5.0.0",g3e1:"5.1.3",g3e2:"5.1.3"},
+ 21:{pk:"-",a:"0.0.0",a1:"0.1.3",a2:"0.1.3",b:"1.0.0",b1:"1.1.3",b2:"1.1.3"},
+ 22:{pk:"-",a:"0.0.0",a1:"0.1.3",a2:"0.1.3",b:"1.0.0",b1:"1.1.3",b2:"1.1.3",c:"2.0.0",c1:"2.1.3",c2:"2.1.3"},
+ 23:{pk:"-",a:"0.0.0",b:"1.0.0",b1:"1.3.0",b2:"1.3.0",c:"2.0.0",c1:"2.3.2",c2:"2.3.2",b1x:"3.0.0"},
+ 24:{a:"0.0.0",a1:"0.1.3",a2:"0.1.3",b:"1.0.0"}
+};
+// the cells of one part in reading order, skipping the empty slots under 1st/2nd endings
+const cellList=(n,pi)=>{
+  const p=songs.find(s=>s.n==n).parts.filter(x=>!x.t)[pi],out=[];
+  p.rows.forEach((r,ri)=>(Array.isArray(r)?r:r.c).forEach((c,ci)=>{if(c!==null)out.push(`k${n}-${pi}-${ri}-${ci}`)}));
+  return out;
+};
+const cellsFor=(n,spec,bars)=>{
+  if(!spec||spec==="-")return Array(bars).fill(null);
+  if(Array.isArray(spec))return Array.from({length:bars},(_,i)=>{const [p,r,c]=spec[Math.min(i,spec.length-1)].split(".");return `k${n}-${p}-${r}-${c}`});
+  const [p,r,c]=spec.split("."),list=cellList(n,+p),i0=list.indexOf(`k${n}-${p}-${r}-${c}`);
+  return Array.from({length:bars},(_,i)=>list[Math.min(i0+i,list.length-1)]);
+};
+const units=s=>s.trim().split(/\s+/).filter(x=>x[0]!=="@").reduce((a,x)=>a+ +x.split(":")[1],0);
+
+// follow-along: the bar being played lights up in the grid, a dot steps through it on every beat
+const dot=document.createElement("span");dot.className="dot";dot.setAttribute("aria-hidden","true");
+const reduce=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)").matches:false;
+const follow=()=>{
+  const p=playing;if(!p)return;
+  const now=ac.currentTime,tl=p.tl;
+  while(p.i<tl.length-1&&tl[p.i+1].t<=now)p.i++;
+  const e=tl[p.i];
+  if(now>=e.t){
+    const b=Math.min(e.beats-1,Math.floor((now-e.t)/e.beat)),ph=(now-e.t-b*e.beat)/e.beat;
+    const host=e.cell?document.getElementById(e.cell):e.count?p.cnt:null;
+    p.cnt.textContent=e.count?String(b+1):"";
+    p.cnt.classList.toggle("on",!!e.count);
+    if(host!==p.host){
+      if(p.host&&p.host!==p.cnt)p.host.classList.remove("now");
+      p.host=host;
+      if(host&&host!==p.cnt){
+        host.classList.add("now");
+        const r=host.getBoundingClientRect();
+        if(r.top<0||r.bottom>innerHeight)host.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});
+      }
+    }
+    if(host){
+      if(dot.parentNode!==host)host.appendChild(dot);
+      dot.style.left=((b+.5)/e.beats*100)+"%";
+      dot.classList.toggle("acc",b===0);
+      dot.style.opacity=ph<.18?1:.3;
+      dot.style.transform=`translateX(-50%) scale(${ph<.18?1.35:1})`;
+    }else dot.remove();
+  }
+  p.raf=requestAnimationFrame(follow);
+};
+
 const stop=()=>{
   if(!playing)return;
-  const p=playing;playing=null;clearTimeout(p.t);
+  const p=playing;playing=null;clearTimeout(p.t);cancelAnimationFrame(p.raf);
   try{p.out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>p.out.disconnect(),200)}catch(e){}
-  p.btn.setAttribute("aria-pressed","false");p.btn.lastChild.textContent="Ascolta";
+  if(p.host&&p.host!==p.cnt)p.host.classList.remove("now");
+  dot.remove();p.cnt.textContent="";p.cnt.classList.remove("on");
+  p.btn.setAttribute("aria-pressed","false");p.btn.lastChild.textContent=p.btn.dataset.mute?"Muto":"Ascolta";
 };
-const play=(btn,n)=>{
-  const mel=MEL[n],sp=(speed[n]||100)/100;
+const play=(btn,n,mute)=>{
+  const mel=MEL[n],sp=(speed[n]||100)/100,map=MAP[n]||{};
   if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();
   if(ac.state==="suspended")ac.resume();
   const out=ac.createGain();out.gain.value=.22;out.connect(ac.destination);
   // mel.s holds named sections, mel.f the order they are played in (repeats and endings written out); "@180" changes the tempo
-  const words=mel.f?mel.f.split(" ").flatMap(k=>mel.s[k].trim().split(/\s+/)):mel.n.split(" ");
-  const toks=words.map(x=>x.split(":"));let six=60/(mel.bpm*sp)/4,t=ac.currentTime+.08;
+  const order=mel.f.split(" ");
+  let six=60/(mel.bpm*sp)/4,t=ac.currentTime+.08;const tl=[];
   // two bars of metronome, first beat of each bar accented;
   // a pickup ("pk", the upbeat before bar 1) starts inside the second bar so the first downbeat lands right after the count-in
   const [nb,bu]=METER[n]||[2,4];
-  const pk=mel.f&&mel.f.split(" ")[0]==="pk"?mel.s.pk.trim().split(/\s+/).reduce((a,x)=>a+ +x.split(":")[1],0):0;
+  const pk=order[0]==="pk"?units(mel.s.pk):0;
   for(let i=0;i<2*nb;i++)click(out,t+i*bu*six,i%nb===0);
+  for(let i=0;i<2;i++)tl.push({t:t+i*nb*bu*six,beats:nb,beat:bu*six,cell:null,count:true});
   t+=(2*nb*bu-pk)*six;
   let pos=((-pk)%4+4)%4;
-  for(let i=0;i<toks.length;i++){
-    const [p,d]=toks[i];
-    if(p[0]==="@"){six=60/(+p.slice(1)*sp)/4;continue}
-    let len=+d;
-    // swing: a pair of eighths on the beat is played long-short
-    if(mel.swing&&len===2&&pos%4===0&&toks[i+1]&&+toks[i+1][1]===2)len=8/3;
-    else if(mel.swing&&len===2&&pos%4===2&&i&&+toks[i-1][1]===2)len=4/3;
-    pos+=+d;const dur=len*six;
-    if(p!=="r"){
-      const o=ac.createOscillator(),g=ac.createGain();
-      o.type="triangle";o.frequency.value=freq(p);
-      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.012);
-      g.gain.exponentialRampToValueAtTime(.35,t+Math.min(.25,dur*.6));
-      g.gain.setValueAtTime(.35,t+dur*.88);g.gain.linearRampToValueAtTime(0,t+dur*.97);
-      o.connect(g).connect(out);o.start(t);o.stop(t+dur);
+  order.forEach((key,si)=>{
+    const toks=mel.s[key].trim().split(/\s+/).map(x=>x.split(":")),start=t,six0=six;
+    for(let i=0;i<toks.length;i++){
+      const [p,d]=toks[i];
+      if(p[0]==="@"){six=60/(+p.slice(1)*sp)/4;continue}
+      let len=+d;
+      // swing: a pair of eighths on the beat is played long-short
+      if(mel.swing&&len===2&&pos%4===0&&toks[i+1]&&+toks[i+1][1]===2)len=8/3;
+      else if(mel.swing&&len===2&&pos%4===2&&i&&+toks[i-1][1]===2)len=4/3;
+      pos+=+d;const dur=len*six;
+      if(p!=="r"&&!mute){
+        const o=ac.createOscillator(),g=ac.createGain();
+        o.type="triangle";o.frequency.value=freq(p);
+        g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.012);
+        g.gain.exponentialRampToValueAtTime(.35,t+Math.min(.25,dur*.6));
+        g.gain.setValueAtTime(.35,t+dur*.88);g.gain.linearRampToValueAtTime(0,t+dur*.97);
+        o.connect(g).connect(out);o.start(t);o.stop(t+dur);
+      }
+      t+=dur;
     }
-    t+=dur;
-  }
-  playing={btn,out,t:setTimeout(stop,(t-ac.currentTime)*1000+150)};
+    if(si===0&&key==="pk")return;
+    // the Galop changes from 2/2 to 6/8 in its second and third parts
+    const [b2,u2]=n==20&&/^[pg][23]/.test(key)?[2,6]:[nb,bu];
+    const bars=Math.round(units(mel.s[key])/(b2*u2));
+    cellsFor(n,map[key],bars).forEach((cell,k)=>tl.push({t:start+k*b2*u2*six0,beats:b2,beat:u2*six0,cell}));
+  });
+  tl.push({t,beats:1,beat:1,cell:null});
+  const cnt=btn.closest(".ctl").querySelector(".cnt");
+  playing={btn,out,tl,i:0,cnt,host:null,t:setTimeout(stop,(t-ac.currentTime)*1000+150)};
+  playing.raf=requestAnimationFrame(follow);
   btn.setAttribute("aria-pressed","true");btn.lastChild.textContent="Ferma";
 };
 
@@ -465,25 +564,25 @@ const tick='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=s=>s.bis?"Bis":String(s.n);
 
-const rowHtml=r=>{
+const rowHtml=(r,pre)=>{
   const cells=Array.isArray(r)?r:r.c, v=Array.isArray(r)?null:r.v;
   const html=cells.map((c,i)=>{
     if(c===null)return '<div class="c nul"></div>';
     const cls=["c"];
     if(i===0||cells[i-1]===null)cls.push("bl");
     if(i===cells.length-1||cells[i+1]===null)cls.push("br");
-    let attr="";
-    if(v&&i>=v[0]){cls.push("vo");if(i===v[0])attr=` data-v="${esc(v[1])}"`}
+    let attr=` id="${pre}-${i}"`;
+    if(v&&i>=v[0]){cls.push("vo");if(i===v[0])attr+=` data-v="${esc(v[1])}"`}
     if(Array.isArray(c))return `<div class="${cls.join(" ")} two"${attr}><span class="ln">${esc(c[0])}</span><span class="ln">${esc(c[1])}</span></div>`;
     if(c.length>8)cls.push("s");else if(c.length>5)cls.push("m");
     return `<div class="${cls.join(" ")}"${attr}>${esc(c)}</div>`;
   }).join("");
   return `<div class="row" style="grid-template-columns:repeat(${cells.length},minmax(0,1fr))">${html}</div>`;
 };
-const partHtml=p=>{
+const partHtml=(p,n,pi)=>{
   if(p.t)return `<div class="tune">${esc(p.t)}</div>`;
   const cols=(Array.isArray(p.rows[0])?p.rows[0]:p.rows[0].c).length;
-  return `<div class="part" style="--w:${p.w||cols*58+24}px"><span class="lab">${esc(p.l)}</span><div class="grid">${p.rows.map(rowHtml).join("")}</div></div>`;
+  return `<div class="part" style="--w:${p.w||cols*58+24}px"><span class="lab">${esc(p.l)}</span><div class="grid">${p.rows.map((r,ri)=>rowHtml(r,`k${n}-${pi}-${ri}`)).join("")}</div></div>`;
 };
 const giriHtml=s=>`<ul class="giri" aria-label="Giri: spunta quelli in cui suoni">${s.giri.map((g,i)=>{
   if(g==="|")return '<li class="gap" aria-hidden="true"></li>';
@@ -497,9 +596,9 @@ document.getElementById("set").innerHTML=songs.map(s=>
 document.getElementById("cards").innerHTML=songs.map(s=>`
 <article class="card" id="b${s.n}">
   <div class="head"><span class="num">${num(s)}</span><h2>${esc(s.title)}</h2>${s.meta?`<span class="meta">${esc(s.meta)}</span>`:""}</div>
-  ${MEL[s.n]?`<div class="ctl"><button type="button" class="play" data-n="${s.n}" aria-pressed="false" title="Melodia completa, dopo due battute di metronomo"><span class="ic" aria-hidden="true"></span><span>Ascolta</span></button>
+  ${MEL[s.n]?`<div class="ctl"><button type="button" class="play" data-n="${s.n}" aria-pressed="false" title="Melodia completa, dopo due battute di metronomo"><span class="ic" aria-hidden="true"></span><span>Ascolta</span></button><button type="button" class="play mute" data-n="${s.n}" data-mute="1" aria-pressed="false" title="Solo metronomo visivo sulla griglia, senza melodia"><span class="ic" aria-hidden="true"></span><span>Muto</span></button><span class="cnt" aria-hidden="true"></span>
   <span class="spd" role="group" aria-label="Velocità"><button type="button" class="sp" data-n="${s.n}" data-d="-10" aria-label="Più lento">−</button><output id="v${s.n}">${speed[s.n]||100}%</output><button type="button" class="sp" data-n="${s.n}" data-d="10" aria-label="Più veloce">+</button></span></div>`:""}
-  ${s.parts.length?`<div class="parts">${s.parts.map(partHtml).join("")}</div>`:""}
+  ${s.parts.length?`<div class="parts">${(pi=>s.parts.map(p=>partHtml(p,s.n,p.t?-1:pi++)).join(""))(0)}</div>`:""}
   ${s.note?`<p class="note${s.warn?" warn":""}">${esc(s.note)}</p>`:""}
   ${s.forma?`<p class="note">${esc(s.forma)}</p>`:""}
   ${s.giri?giriHtml(s):""}
@@ -510,7 +609,7 @@ document.getElementById("cards").addEventListener("click",e=>{
   if(pb){
     const was=playing&&playing.btn===pb;
     stop();
-    if(!was){try{play(pb,pb.dataset.n)}catch(err){pb.lastChild.textContent="Audio non disponibile"}}
+    if(!was){try{play(pb,pb.dataset.n,!!pb.dataset.mute)}catch(err){pb.lastChild.textContent="Audio non disponibile"}}
     return;
   }
   const sb=e.target.closest(".sp");
@@ -519,8 +618,8 @@ document.getElementById("cards").addEventListener("click",e=>{
     speed[n]=v;document.getElementById("v"+n).textContent=v+"%";
     try{localStorage.setItem(SKEY,JSON.stringify(speed))}catch(err){}
     // restart at the new speed if this tune is playing
-    const pbn=sb.closest(".ctl").querySelector(".play");
-    if(playing&&playing.btn===pbn){stop();try{play(pbn,n)}catch(err){}}
+    const pbn=playing&&playing.btn.closest(".ctl")===sb.closest(".ctl")?playing.btn:null;
+    if(pbn){stop();try{play(pbn,n,!!pbn.dataset.mute)}catch(err){}}
     return;
   }
   const b=e.target.closest(".giri button");
