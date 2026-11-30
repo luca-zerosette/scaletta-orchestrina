@@ -6,8 +6,8 @@ Tutto sta in `index.html`: si apre direttamente nel browser, senza installare ni
 
 - **Griglie**: una casella = una battuta, casella vuota = l'accordo prosegue; "1." e "2." sono prima e seconda volta.
 - **Giri**: un quadratino per giro, da toccare per spuntare quelli in cui si suona (le spunte restano salvate nel browser).
-- **Ascolta**: due battute di metronomo (l'anacrusi entra nella seconda) e poi la melodia completa con ritornelli e finali. Con − e + si cambia la velocità dal 50% al 150%.
-- **Segui**: mentre suona, la battuta corrente si accende nella griglia e un puntino batte i tempi (rosso sul primo). **Muto** fa lo stesso senza melodia, dopo le due battute di metronomo.
+- **Pulsante rosso (Ascolta)**: due battute di metronomo (l'anacrusi entra nella seconda) e poi la melodia completa con ritornelli e finali. Con − e + si cambia il tempo di 5 bpm alla volta (il numero è nell'unità dello spartito).
+- **Segui**: mentre suona, la battuta corrente si accende nella griglia e un puntino batte i tempi (rosso sul primo). Il **pulsante grigio (Muto)** fa lo stesso senza melodia, dopo le due battute di metronomo.
 
 Accordi, melodie e giri sono trascritti dagli spartiti della cartella condivisa sul Drive: qualche nota può essere sbagliata.
 
