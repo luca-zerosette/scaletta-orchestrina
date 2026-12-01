@@ -57,6 +57,7 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
 .giri li.gap{width:10px}
 .giri button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:36px;height:36px;border-radius:4px;cursor:pointer}
 .giri button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.giri button.cur .sq{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--red)}
 .giri .sq{width:26px;height:26px;border:2px solid var(--rule);border-radius:3px;display:grid;place-items:center;background:var(--card)}
 .giri .sq svg{width:18px;height:18px;visibility:hidden}
 .giri button[aria-pressed=true] .sq{background:var(--ink);border-color:var(--ink)}
@@ -102,7 +103,7 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
   <p class="sub">Griglie di accordi in ordine di scaletta. Una casella = una battuta, casella vuota = l'accordo prosegue. Sotto ogni brano, un quadratino per giro.</p>
   <ol class="set" id="set"></ol>
   <div class="cards" id="cards"></div>
-  <p class="legend">Tocca un quadratino per spuntare o togliere un giro: le spunte restano salvate in questo browser e vengono stampate. All'inizio sono spuntati i giri con tutti, accordi o chitarre. Il pulsante rosso (Ascolta) fa due battute di metronomo e poi suona la melodia completa (con ritornelli e finali); se il brano parte in levare, l'anacrusi entra dentro la seconda battuta e il primo battere cade subito dopo. Durante l’ascolto la battuta che suona si accende nella griglia e un puntino batte i tempi; quello grigio (Muto) fa lo stesso senza melodia, dopo le due battute di metronomo. Ripremi per fermare. Con − e + cambi il tempo di 5 bpm alla volta, da metà a una volta e mezza quello dello spartito. Le caselle con "1." e "2." sono la prima e la seconda volta. Accordi e giri presi dagli spartiti e dal documento delle strutture sul Drive.</p>
+  <p class="legend">Tocca un quadratino per spuntare o togliere un giro: le spunte restano salvate in questo browser e vengono stampate. All'inizio sono spuntati i giri con tutti, accordi o chitarre. Il pulsante rosso (Ascolta) fa due battute di metronomo e poi suona la melodia completa (con ritornelli e finali); se il brano parte in levare, l'anacrusi entra dentro la seconda battuta e il primo battere cade subito dopo. Suona tutti i giri di fila, uno per quadratino (cerchiato in rosso quello in corso). Durante l’ascolto la battuta che suona si accende nella griglia e un puntino batte i tempi; quello grigio (Muto) fa lo stesso senza melodia, dopo le due battute di metronomo. Ripremi per fermare. Con − e + cambi il tempo di 5 bpm alla volta, da metà a una volta e mezza quello dello spartito. Le caselle con "1." e "2." sono la prima e la seconda volta. Accordi e giri presi dagli spartiti e dal documento delle strutture sul Drive.</p>
 </div>
 <script>
 {
@@ -470,6 +471,32 @@ const cellsFor=(n,spec,bars)=>{
 };
 const units=s=>s.trim().split(/\s+/).filter(x=>x[0]!=="@").reduce((a,x)=>a+ +x.split(":")[1],0);
 
+// what each giro (each little square) plays: by default the whole tune once per square.
+// Tunes whose giri differ (one part per giro, suites, the Galop's keys, the growing jumps of Sette salti) are spelled out.
+MEL[3].s.fast="@180";
+const GIRI={
+ 3:()=>{const A="a1 a1e1 a1 a1e2 a2 a2e1 a2 a2e2",B="b1 b1e1 b1 b1e2 b2 b2e1 b2 b2e2";
+   return ["A","A","B","A","fast A","B","B"].map(x=>x.replace("A",A).replace("B",B))},
+ 8:N=>Array.from({length:N},(_,k)=>k<4?"ba ba bb bb":"ka ka1 ka ka2 kb kb1 kb kb2"),
+ 9:()=>{const a="a1 a1 a2 a2e1 a2 a2e2";return [a+" b be1 b be1",a+" b be1 b fin"]},
+ 11:N=>Array.from({length:N},(_,k)=>k<4?"a1 a1e1 a1 a1e2 a2 a2e1 a2 a2e2":"b1 b1e1 b1 b1e2 b2 b2e1 b2 b2e2"),
+ 16:N=>Array.from({length:N},(_,k)=>["a1 a1e1 a1 a1e2 a2 a2","b1 b1e1 b1 b1e2 b2 b2","c1 c1 c2 c2e1 c2 c2e2"][Math.floor(k/4)]),
+ 17:N=>Array.from({length:N},(_,k)=>(k?"":"pk ")+"a b b16 a b "+(k===N-1?"fin":"b16")),
+ 19:N=>Array.from({length:N},(_,k)=>(k===4||k===5?"d d e e"+" f".repeat(k+1):"a a b b"+" c".repeat(k+1))),
+ 20:()=>{const C="t1 p1 p1e1 p1 p1e2 t2 p2 p3 p3e1 p3 p3e2",G="t1 g1 g1e1 g1 g1e2 t2 g2 g3 g3e1 g3 g3e2";return [C,C,C,C,G,G,C]},
+ 23:()=>["b b1","a b b1","a b b2","c c1 c c2","pk a b b2","c c1 c c2","b b1","b1x"],
+ 24:N=>Array.from({length:N},(_,k)=>k?"a a1 a a2 b":"b")
+};
+// Sbrando's endings have no upbeat, so it plays its pickup again at every giro; the others carry it in their last ending
+const KEEPPK=new Set(["22"]);
+const giroIds=n=>{const s=songs.find(x=>x.n==n);return s&&s.giri?s.giri.map((g,i)=>g==="|"?null:`g${n}-${i}`).filter(Boolean):[]};
+const giriOf=n=>{
+  const ids=giroIds(n),N=Math.max(1,ids.length),f=MEL[n].f;
+  if(GIRI[n])return GIRI[n](N).map(x=>x.split(" "));
+  const all=f.split(" "),nopk=all[0]==="pk"&&!KEEPPK.has(String(n))?all.slice(1):all;
+  return Array.from({length:N},(_,k)=>k?nopk:all);
+};
+
 // follow-along: the bar being played lights up in the grid, a dot steps through it on every beat
 const dot=document.createElement("span");dot.className="dot";dot.setAttribute("aria-hidden","true");
 const reduce=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)").matches:false;
@@ -483,6 +510,8 @@ const follow=()=>{
     const host=e.cell?document.getElementById(e.cell):e.count?p.cnt:null;
     p.cnt.textContent=e.count?String(b+1):"";
     p.cnt.classList.toggle("on",!!e.count);
+    const gi=e.gi===undefined?-1:e.gi;
+    if(gi!==p.gi){if(p.gids[p.gi])document.getElementById(p.gids[p.gi]).classList.remove("cur");p.gi=gi;if(p.gids[gi])document.getElementById(p.gids[gi]).classList.add("cur")}
     if(host!==p.host){
       if(p.host&&p.host!==p.cnt)p.host.classList.remove("now");
       p.host=host;
@@ -509,6 +538,7 @@ const stop=()=>{
   try{p.out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>p.out.disconnect(),200)}catch(e){}
   if(p.host&&p.host!==p.cnt)p.host.classList.remove("now");
   dot.remove();p.cnt.textContent="";p.cnt.classList.remove("on");
+  if(p.gids[p.gi])document.getElementById(p.gids[p.gi]).classList.remove("cur");
   p.btn.setAttribute("aria-pressed","false");
 };
 const play=(btn,n,mute)=>{
@@ -517,17 +547,17 @@ const play=(btn,n,mute)=>{
   if(ac.state==="suspended")ac.resume();
   const out=ac.createGain();out.gain.value=.22;out.connect(ac.destination);
   // mel.s holds named sections, mel.f the order they are played in (repeats and endings written out); "@180" changes the tempo
-  const order=mel.f.split(" ");
+  const giri=giriOf(n),gids=giroIds(n),order=giri.flatMap((g,gi)=>g.map(key=>({key,gi})));
   let six=60/(mel.bpm*sp)/4,t=ac.currentTime+.08;const tl=[];
   // two bars of metronome, first beat of each bar accented;
   // a pickup ("pk", the upbeat before bar 1) starts inside the second bar so the first downbeat lands right after the count-in
   const [nb,bu]=METER[n]||[2,4];
-  const pk=order[0]==="pk"?units(mel.s.pk):0;
+  const pk=order[0].key==="pk"?units(mel.s.pk):0;
   for(let i=0;i<2*nb;i++)click(out,t+i*bu*six,i%nb===0);
   for(let i=0;i<2;i++)tl.push({t:t+i*nb*bu*six,beats:nb,beat:bu*six,cell:null,count:true});
   t+=(2*nb*bu-pk)*six;
   let pos=((-pk)%4+4)%4;
-  order.forEach((key,si)=>{
+  order.forEach(({key,gi},si)=>{
     const toks=mel.s[key].trim().split(/\s+/).map(x=>x.split(":")),start=t,six0=six;
     for(let i=0;i<toks.length;i++){
       const [p,d]=toks[i];
@@ -551,11 +581,11 @@ const play=(btn,n,mute)=>{
     // the Galop changes from 2/2 to 6/8 in its second and third parts
     const [b2,u2]=n==20&&/^[pg][23]/.test(key)?[2,6]:[nb,bu];
     const bars=Math.round(units(mel.s[key])/(b2*u2));
-    cellsFor(n,map[key],bars).forEach((cell,k)=>tl.push({t:start+k*b2*u2*six0,beats:b2,beat:u2*six0,cell}));
+    cellsFor(n,map[key],bars).forEach((cell,k)=>tl.push({t:start+k*b2*u2*six0,beats:b2,beat:u2*six0,cell,gi}));
   });
   tl.push({t,beats:1,beat:1,cell:null});
   const cnt=btn.closest(".ctl").querySelector(".cnt");
-  playing={btn,out,tl,i:0,cnt,host:null,t:setTimeout(stop,(t-ac.currentTime)*1000+150)};
+  playing={btn,out,tl,i:0,cnt,host:null,gids,gi:-1,t:setTimeout(stop,(t-ac.currentTime)*1000+150)};
   playing.raf=requestAnimationFrame(follow);
   btn.setAttribute("aria-pressed","true");
 };
