@@ -13,7 +13,7 @@
    COLOUR paper white, ink black, one red for part letters and set numbers; night = black paper, chalk ink
    TYPE Barlow Condensed for chords and titles, Barlow for notes
    LAYOUT setlist strip on top, then cards in two columns on a laptop, one on a phone; one card never breaks across a printed page */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#141414,#ecebe6);--soft:light-dark(#6b6b6b,#9a9a96);--rule:light-dark(#1d1d1d,#d9d8d2);--hair:light-dark(#d6d6d6,#3a3b3f);--red:light-dark(#c8102e,#ff5a6e);--card:light-dark(#ffffff,#18191c)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#141414,#ecebe6);--soft:light-dark(#6b6b6b,#9a9a96);--rule:light-dark(#1d1d1d,#d9d8d2);--hair:light-dark(#d6d6d6,#3a3b3f);--red:light-dark(#c8102e,#ff5a6e);--blue:light-dark(#1d5fd1,#6ea8ff);--card:light-dark(#ffffff,#18191c)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -77,6 +77,9 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
 .ask .ask-yes{background:var(--red);border-color:var(--red);color:#fff}
 .ask button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .spd output{white-space:nowrap;font:600 16px/37px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.spd output.up{color:var(--red)}
+.spd output.down{color:var(--blue)}
+.spd output.up::after,.spd output.down::after{color:inherit}
 .play{display:inline-grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:var(--red);cursor:pointer;flex:none}
 .play:hover{filter:brightness(1.1)}
 .play:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -426,6 +429,9 @@ const METER={1:[2,4],2:[2,4],3:[2,4],4:[3,4],5:[2,6],6:[2,4],7:[2,4],8:[2,4],9:[
 const DUNIT={20:.5,21:2/3,22:2/3};
 const baseBpm=n=>Math.round(MEL[n].bpm*(DUNIT[n]||1));
 const bpmOf=n=>speed[n]||baseBpm(n);
+// red when faster than the score, blue when slower
+const bpmCls=n=>bpmOf(n)>baseBpm(n)?"up":bpmOf(n)<baseBpm(n)?"down":"";
+const showBpm=n=>{const o=document.getElementById("v"+n);o.textContent=bpmOf(n);o.className=bpmCls(n)};
 const SKEY="scaletta-dic26-bpm";
 let speed={};
 try{speed=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
@@ -639,7 +645,7 @@ document.getElementById("cards").innerHTML=songs.map(s=>`
 <article class="card" id="b${s.n}">
   <div class="head"><span class="num">${num(s)}</span><h2>${esc(s.title)}</h2>${s.meta?`<span class="meta">${esc(s.meta)}</span>`:""}</div>
   ${MEL[s.n]?`<div class="ctl"><button type="button" class="play" data-n="${s.n}" aria-pressed="false" aria-label="Ascolta" title="Ascolta: melodia completa, dopo due battute di metronomo"><span class="ic" aria-hidden="true"></span></button><button type="button" class="play mute" data-n="${s.n}" data-mute="1" aria-pressed="false" aria-label="Muto" title="Muto: solo metronomo visivo sulla griglia, senza melodia"><span class="ic" aria-hidden="true"></span></button><span class="cnt" aria-hidden="true"></span>
-  <span class="spd" role="group" aria-label="Velocità"><button type="button" class="sp" data-n="${s.n}" data-d="-5" aria-label="Più lento">−</button><button type="button" class="reset" data-n="${s.n}" aria-label="Torna al tempo dello spartito" title="Tocca per tornare al tempo dello spartito (chiede conferma)"><output id="v${s.n}">${bpmOf(s.n)}</output></button><button type="button" class="sp" data-n="${s.n}" data-d="5" aria-label="Più veloce">+</button></span></div>`:""}
+  <span class="spd" role="group" aria-label="Velocità"><button type="button" class="sp" data-n="${s.n}" data-d="-5" aria-label="Più lento">−</button><button type="button" class="reset" data-n="${s.n}" aria-label="Torna al tempo dello spartito" title="Tocca per tornare al tempo dello spartito (chiede conferma)"><output id="v${s.n}" class="${bpmCls(s.n)}">${bpmOf(s.n)}</output></button><button type="button" class="sp" data-n="${s.n}" data-d="5" aria-label="Più veloce">+</button></span></div>`:""}
   ${s.parts.length?`<div class="parts">${(pi=>s.parts.map(p=>partHtml(p,s.n,p.t?-1:pi++)).join(""))(0)}</div>`:""}
   ${s.note?`<p class="note${s.warn?" warn":""}">${esc(s.note)}</p>`:""}
   ${s.forma?`<p class="note">${esc(s.forma)}</p>`:""}
@@ -670,7 +676,7 @@ document.getElementById("cards").addEventListener("click",e=>{
   if(yes){
     const n=yes.dataset.n,ctl=yes.closest(".ctl");
     yes.closest(".ask").remove();
-    delete speed[n];document.getElementById("v"+n).textContent=baseBpm(n);
+    delete speed[n];showBpm(n);
     try{localStorage.setItem(SKEY,JSON.stringify(speed))}catch(err){}
     const pbn=playing&&playing.btn.closest(".ctl")===ctl?playing.btn:null;
     if(pbn){stop();try{play(pbn,n,!!pbn.dataset.mute)}catch(err){}}
@@ -679,7 +685,8 @@ document.getElementById("cards").addEventListener("click",e=>{
   const sb=e.target.closest(".sp");
   if(sb){
     const n=sb.dataset.n,b=baseBpm(n),v=Math.min(Math.round(b*1.5),Math.max(Math.round(b*.5),bpmOf(n)+ +sb.dataset.d));
-    speed[n]=v;document.getElementById("v"+n).textContent=v;
+    if(v===b)delete speed[n];else speed[n]=v;
+    showBpm(n);
     try{localStorage.setItem(SKEY,JSON.stringify(speed))}catch(err){}
     // restart at the new speed if this tune is playing
     const pbn=playing&&playing.btn.closest(".ctl")===sb.closest(".ctl")?playing.btn:null;
