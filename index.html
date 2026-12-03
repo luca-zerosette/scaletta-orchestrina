@@ -69,7 +69,9 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
 .sp:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
 .spd output::after{content:" bpm";font-size:13px;font-weight:500;color:var(--soft)}
 .spd{touch-action:manipulation}
-.spd output{min-width:62px;text-align:center;white-space:nowrap;font:600 16px/37px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;user-select:none;-webkit-user-select:none}
+.spd .reset{min-width:62px;height:37px;padding:0 2px;border:0;background:var(--card);color:var(--ink);cursor:pointer}
+.spd .reset:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.spd output{white-space:nowrap;font:600 16px/37px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .play{display:inline-grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:var(--red);cursor:pointer;flex:none}
 .play:hover{filter:brightness(1.1)}
 .play:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -104,7 +106,7 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
   <p class="sub">Griglie di accordi in ordine di scaletta. Una casella = una battuta, casella vuota = l'accordo prosegue. Sotto ogni brano, un quadratino per giro.</p>
   <ol class="set" id="set"></ol>
   <div class="cards" id="cards"></div>
-  <p class="legend">Tocca un quadratino per spuntare o togliere un giro: le spunte restano salvate in questo browser e vengono stampate. All'inizio sono spuntati i giri con tutti, accordi o chitarre. Il pulsante rosso (Ascolta) fa due battute di metronomo e poi suona la melodia completa (con ritornelli e finali); se il brano parte in levare, l'anacrusi entra dentro la seconda battuta e il primo battere cade subito dopo. Suona tutti i giri di fila, uno per quadratino (cerchiato in rosso quello in corso). Durante l’ascolto la battuta che suona si accende nella griglia e un puntino batte i tempi; quello grigio (Muto) fa lo stesso senza melodia, dopo le due battute di metronomo. Ripremi per fermare. Con − e + cambi il tempo di 5 bpm alla volta, da metà a una volta e mezza quello dello spartito; un doppio tocco sul numero torna al tempo dello spartito. Le caselle con "1." e "2." sono la prima e la seconda volta. Accordi e giri presi dagli spartiti e dal documento delle strutture sul Drive.</p>
+  <p class="legend">Tocca un quadratino per spuntare o togliere un giro: le spunte restano salvate in questo browser e vengono stampate. All'inizio sono spuntati i giri con tutti, accordi o chitarre. Il pulsante rosso (Ascolta) fa due battute di metronomo e poi suona la melodia completa (con ritornelli e finali); se il brano parte in levare, l'anacrusi entra dentro la seconda battuta e il primo battere cade subito dopo. Suona tutti i giri di fila, uno per quadratino (cerchiato in rosso quello in corso). Durante l’ascolto la battuta che suona si accende nella griglia e un puntino batte i tempi; quello grigio (Muto) fa lo stesso senza melodia, dopo le due battute di metronomo. Ripremi per fermare. Con − e + cambi il tempo di 5 bpm alla volta, da metà a una volta e mezza quello dello spartito; un tocco sul numero torna al tempo dello spartito. Le caselle con "1." e "2." sono la prima e la seconda volta. Accordi e giri presi dagli spartiti e dal documento delle strutture sul Drive.</p>
 </div>
 <script>
 {
@@ -632,7 +634,7 @@ document.getElementById("cards").innerHTML=songs.map(s=>`
 <article class="card" id="b${s.n}">
   <div class="head"><span class="num">${num(s)}</span><h2>${esc(s.title)}</h2>${s.meta?`<span class="meta">${esc(s.meta)}</span>`:""}</div>
   ${MEL[s.n]?`<div class="ctl"><button type="button" class="play" data-n="${s.n}" aria-pressed="false" aria-label="Ascolta" title="Ascolta: melodia completa, dopo due battute di metronomo"><span class="ic" aria-hidden="true"></span></button><button type="button" class="play mute" data-n="${s.n}" data-mute="1" aria-pressed="false" aria-label="Muto" title="Muto: solo metronomo visivo sulla griglia, senza melodia"><span class="ic" aria-hidden="true"></span></button><span class="cnt" aria-hidden="true"></span>
-  <span class="spd" role="group" aria-label="Velocità"><button type="button" class="sp" data-n="${s.n}" data-d="-5" aria-label="Più lento">−</button><output id="v${s.n}" aria-label="bpm" title="Doppio tocco: torna al tempo dello spartito">${bpmOf(s.n)}</output><button type="button" class="sp" data-n="${s.n}" data-d="5" aria-label="Più veloce">+</button></span></div>`:""}
+  <span class="spd" role="group" aria-label="Velocità"><button type="button" class="sp" data-n="${s.n}" data-d="-5" aria-label="Più lento">−</button><button type="button" class="reset" data-n="${s.n}" aria-label="Torna al tempo dello spartito" title="Tocca per tornare al tempo dello spartito"><output id="v${s.n}">${bpmOf(s.n)}</output></button><button type="button" class="sp" data-n="${s.n}" data-d="5" aria-label="Più veloce">+</button></span></div>`:""}
   ${s.parts.length?`<div class="parts">${(pi=>s.parts.map(p=>partHtml(p,s.n,p.t?-1:pi++)).join(""))(0)}</div>`:""}
   ${s.note?`<p class="note${s.warn?" warn":""}">${esc(s.note)}</p>`:""}
   ${s.forma?`<p class="note">${esc(s.forma)}</p>`:""}
@@ -647,16 +649,15 @@ document.getElementById("cards").addEventListener("click",e=>{
     if(!was){try{play(pb,pb.dataset.n,!!pb.dataset.mute)}catch(err){pb.title="Audio non disponibile"}}
     return;
   }
-  // two taps on the bpm number within 400 ms bring back the score's tempo
-  const ov=e.target.closest(".spd output");
+  // a tap on the bpm number brings back the score's tempo
+  const ov=e.target.closest(".spd .reset");
   if(ov){
-    const n=ov.id.slice(1),now=Date.now();
-    if(now-(+ov.dataset.tap||0)<400){
-      ov.dataset.tap=0;delete speed[n];ov.textContent=baseBpm(n);
-      try{localStorage.setItem(SKEY,JSON.stringify(speed))}catch(err){}
-      const pbn=playing&&playing.btn.closest(".ctl")===ov.closest(".ctl")?playing.btn:null;
-      if(pbn){stop();try{play(pbn,n,!!pbn.dataset.mute)}catch(err){}}
-    }else ov.dataset.tap=now;
+    const n=ov.dataset.n;
+    if(!speed[n])return;
+    delete speed[n];document.getElementById("v"+n).textContent=baseBpm(n);
+    try{localStorage.setItem(SKEY,JSON.stringify(speed))}catch(err){}
+    const pbn=playing&&playing.btn.closest(".ctl")===ov.closest(".ctl")?playing.btn:null;
+    if(pbn){stop();try{play(pbn,n,!!pbn.dataset.mute)}catch(err){}}
     return;
   }
   const sb=e.target.closest(".sp");
