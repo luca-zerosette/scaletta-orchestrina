@@ -49,6 +49,9 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
 .c .ln{display:block;font-size:20px;min-height:21px}
 .c .ln+.ln{border-top:1px dashed var(--hair);color:var(--soft)}
 .c.two{justify-content:space-between}
+/* several chords in one bar share it evenly, each starting at its own slot; a long name may widen its slot */
+.bar{display:flex;gap:.25em}
+.bar>span{flex:1 1 0;min-width:auto}
 .c.vo{border-top:1.5px solid var(--rule);padding-top:15px;position:relative}
 .c.vo[data-v]::before{content:attr(data-v);position:absolute;top:1px;left:5px;font:600 13px/1 Barlow,sans-serif}
 .note{margin:12px 0 0;font-size:14px;color:var(--soft)}
@@ -634,6 +637,8 @@ const tick='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=s=>s.bis?"Bis":String(s.n);
 
+// "F G" -> two chords spread evenly across the bar
+const chords=t=>{const w=String(t).trim().split(/\s+/);return w.length<2?esc(t):`<span class="bar">${w.map(x=>`<span>${esc(x)}</span>`).join("")}</span>`};
 const rowHtml=(r,pre)=>{
   const cells=Array.isArray(r)?r:r.c, v=Array.isArray(r)?null:r.v;
   const html=cells.map((c,i)=>{
@@ -643,9 +648,9 @@ const rowHtml=(r,pre)=>{
     if(i===cells.length-1||cells[i+1]===null)cls.push("br");
     let attr=` id="${pre}-${i}"`;
     if(v&&i>=v[0]){cls.push("vo");if(i===v[0])attr+=` data-v="${esc(v[1])}"`}
-    if(Array.isArray(c))return `<div class="${cls.join(" ")} two"${attr}><span class="ln">${esc(c[0])}</span><span class="ln">${esc(c[1])}</span></div>`;
+    if(Array.isArray(c))return `<div class="${cls.join(" ")} two"${attr}><span class="ln">${chords(c[0])}</span><span class="ln">${chords(c[1])}</span></div>`;
     if(c.length>8)cls.push("s");else if(c.length>5)cls.push("m");
-    return `<div class="${cls.join(" ")}"${attr}>${esc(c)}</div>`;
+    return `<div class="${cls.join(" ")}"${attr}>${chords(c)}</div>`;
   }).join("");
   return `<div class="row" style="grid-template-columns:repeat(${cells.length},minmax(0,1fr))">${html}</div>`;
 };
