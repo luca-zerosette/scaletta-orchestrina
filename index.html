@@ -100,11 +100,33 @@ h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;letter-spaci
   :root{color-scheme:light}
   body{background:#fff;color:#000}
   .wrap{padding:0;max-width:none}
-  .set{margin-bottom:12px}
-  .cards{grid-template-columns:1fr 1fr;gap:10px}
-  .card{border-width:1px;padding:10px 12px}
-  .legend{display:none}
-  @page{size:A4;margin:12mm}
+  h1{font-size:28px}
+  .sub,.legend,.ctl,.ask{display:none}
+  .set{margin-bottom:10px;gap:4px}
+  .set li{font-size:12px}
+  .set a{padding:4px 5px}
+  /* columns pack the cards tighter than grid rows: no gap under a short card */
+  .cards{display:block;column-count:2;column-gap:10px}
+  .card{display:block;width:100%;margin:0 0 10px;border-width:1px;padding:8px 10px 10px}
+  .num{font-size:22px}
+  .card h2{font-size:24px}
+  .meta{font-size:13px}
+  .parts{margin-top:8px;gap:8px 16px}
+  .tune{font-size:16px}
+  .lab{font-size:17px;padding-top:7px}
+  .c{min-height:32px;font-size:19px}
+  .c.m{font-size:16px}
+  .c.s{font-size:14px}
+  .c .ln{font-size:16px;min-height:17px}
+  .c.vo{padding-top:12px}
+  .row+.row{margin-top:4px}
+  .note{margin-top:6px;font-size:12px}
+  .giri{margin-top:8px}
+  .giri button{width:24px;height:24px}
+  .giri .sq{width:18px;height:18px;border-width:1.5px}
+  .giri .sq svg{width:13px;height:13px}
+  .giri button.cur .sq{box-shadow:none}
+  @page{size:A4;margin:10mm}
 }
 </style>
 </head>
@@ -155,8 +177,8 @@ const songs=[
   giri:[["Intro","Bordone chitarre"],["1","Voce, bordone chitarre"],["2","Tutti, accordi"],["3","Tutti, accordi"],["4","Flauto, poi tutti sul B"],["5","Tutti, accordi"],["6","Tutti, accordi"]]},
  {n:8,title:"Polka: Britches + Kerry",meta:"Re, poi Do · 2/4",
   parts:[{t:"The Britches Full of Stitches"},
-         {l:"A",rows:[["G","","","A"],["G","","A","D"]]},
-         {l:"B",rows:[["G","","","A"],["G","","A","D"]]},
+         {l:"A",rows:[["G","","","C"],["G","","C","D"]]},
+         {l:"B",rows:[["G","","","C"],["G","","C","D"]]},
          {t:"Kerry Polka"},
          {l:"A",rows:[["C G","C G","C G","G"]]},
          {l:"B",rows:[["C","G","C G","G"]]}],
